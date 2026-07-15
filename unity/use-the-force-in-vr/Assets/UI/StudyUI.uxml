@@ -1,0 +1,20 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" xsi="http://www.w3.org/2001/XMLSchema-instance" engine="UnityEngine.UIElements" editor="UnityEditor.UIElements" noNamespaceSchemaLocation="../../UIElementsSchema/UIElements.xsd" editor-extension-mode="False">
+    <ui:VisualElement name="VisualElement" style="flex-grow: 1; width: 25%; background-color: rgba(255, 255, 255, 0.32); height: auto; flex-wrap: nowrap; justify-content: flex-start; align-self: flex-end;">
+        <ui:Label tabindex="-1" text="Study Manager" parse-escape-sequences="true" display-tooltip-when-elided="true" style="font-size: 24px;" />
+        <ui:TextField picking-mode="Ignore" name="UserID" label="UserID" />
+        <ui:EnumField name="PrimingGroup" label="Group" type="PrimingGroup, Assembly-CSharp" />
+        <ui:EnumField name="Permutation" label="Permutation" type="Permutation, Assembly-CSharp" />
+        <ui:EnumField name="StartBlock" label="Start from block" type="StartBlock, Assembly-CSharp" />
+        <ui:IntegerField name="StartTask" label="Start from task (0=Training)" value="0" />
+        <ui:Button name="Start" text="Start" parse-escape-sequences="true" display-tooltip-when-elided="true" />
+        <ui:Button name="Next" text="Next Condition" parse-escape-sequences="true" display-tooltip-when-elided="true" />
+        <ui:VisualElement style="margin-top: 12px; border-top-width: 1px; border-color: rgba(0, 0, 0, 0.25); padding-top: 8px;">
+            <ui:Label name="Block" style="font-size: 18px; -unity-font-style: bold;" />
+            <ui:Label name="Task" style="font-size: 14px;" />
+            <ui:Label name="Trial" style="font-size: 14px;" />
+            <ui:VisualElement name="ConditionRow" style="margin-top: 4px;">
+                <ui:Label name="Condition" style="font-size: 13px;" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>
