@@ -7,7 +7,7 @@ A Unity-based VR project studying gaze- and hand-driven object manipulation ("Fo
 ## System Requirements
 
 - **Unity Version**: Unity 6 (6000.5.3f1)
-- **Platforms**: Windows
+- **Platforms**: Windows (PCVR — primary). Standalone Quest builds are planned but not yet configured — see [QUEST_TRIAL.md](QUEST_TRIAL.md)
 - **IDEs**: Visual Studio 2022 / VS Code
 
 ## Quick Start
@@ -70,6 +70,10 @@ This leaves Ultraleap as the sole hand tracking provider while keeping eye track
 The project uses **Ultraleap Tracking** for precise hand gesture recognition and finger-level interaction. Hand tracking data is processed in real-time to enable natural hand-based interaction within the VR environment. Compatible with devices like the **Motion Leap 2** with **Hyperion** tracking software.
 
 ![Hand tracking in VR](images/hand_tracking.jpg)
+
+## Quest / Standalone Builds (planned)
+
+The input stack (OpenXR + XR Hands) is device-agnostic, so an on-device Quest build is feasible, but the Android side of the project is not configured yet. The **Eye** and **EyeAndHand** conditions require a headset with on-device eye tracking (**Quest Pro** — a Quest 3 can only run the Hand condition). The Android Minimum API Level is already set to 32; all remaining steps — Android build support, XR loader, permissions, a Quest quality tier, and how to run a study session without the desktop experimenter UI — are documented in **[QUEST_TRIAL.md](QUEST_TRIAL.md)**.
 
 ## Map / Environment
 
@@ -317,6 +321,14 @@ hand_left_tracked_s ; hand_right_tracked_s ; hand_left_active_s ; hand_right_act
 ```
 
 Task-specific columns are written as the literal string `NULL` when not applicable to the task that produced the row (see `TrialResult.cs` for per-field descriptions and which tasks populate them).
+
+### Raw Frame Logging
+
+Alongside the per-trial CSV, `RawDataLogger` records continuous tracking data at ~30 Hz to a separate `<participantId>_<condition>_<timestamp>_frames.csv` (same directory): head position, per-hand palm positions and rays, eye ray, plane intersections, Force-system state (pivot, displacements, steering vector), and target position/velocity. Recording runs only between `StartTrial()`/`StopTrial()`, which `TaskBase` calls automatically for real (non-practice) trials.
+
+Raw logging is **on by default** and can be disabled via the `loggingEnabled` toggle on the `RawDataLogger` component (or the `LoggingEnabled` property at runtime) when a session doesn't need frame-level data. Writes are buffered and flushed on trial end, application pause, and quit, so no data is lost on crashes or (on standalone headsets) when the app is paused and killed by the OS.
+
+`analysis/visualize_raw.py` replays a frames CSV as an interactive 3D scene (scrub/play through head, rays, and cube trajectories; filter by trial or task).
 
 ### Adding a New Task
 

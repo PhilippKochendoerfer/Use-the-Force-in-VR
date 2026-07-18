@@ -173,6 +173,11 @@ public class ForceManager : MonoBehaviour
     // ── debug overlay ─────────────────────────────────────────────────────────
     void OnGUI()
     {
+        // Respect the debug toggle and only do work on the repaint pass — OnGUI fires
+        // several times per frame (layout + repaint + input events), and IMGUI ships in
+        // player builds, so an always-on overlay is a real per-frame cost.
+        if (!showDebugOverlay || Event.current.type != EventType.Repaint) return;
+
         string status;
 
         if (inputMode == InteractionMode.Eye)

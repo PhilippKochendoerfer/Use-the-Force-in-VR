@@ -27,7 +27,7 @@ public class MouseForceInput : MonoBehaviour, IForceInputProvider
 
     void Update()
     {
-        Camera cam = Camera.main;
+        Camera cam = CameraCache.Main;
         if (cam == null)
         {
             IsTracking = false;

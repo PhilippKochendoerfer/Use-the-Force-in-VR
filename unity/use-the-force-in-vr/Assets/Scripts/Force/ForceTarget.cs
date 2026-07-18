@@ -173,6 +173,17 @@ public class ForceTarget : MonoBehaviour
         // OnEnable may have fired before ForceManager.Awake set Instance; retry here.
         if (ForceManager.Instance != null) ForceManager.Instance.Register(this);
 
+        // Markers are debug-only visuals created lazily (see EnsureMarkers). In a normal
+        // build with ShowForcePoint off, no marker GameObjects/materials are ever allocated.
+    }
+
+    // Debug marker spheres are created on first use only. Each is 1 GameObject + Renderer +
+    // instanced Material, so building them per target unconditionally is pure release overhead.
+    bool _markersBuilt;
+    void EnsureMarkers()
+    {
+        if (_markersBuilt) return;
+        _markersBuilt = true;
         _forcePointMarker = MakeMarker("[ForcePoint]",   new Color(1f,  0.4f, 0f),  0.05f);
         _handPointMarker  = MakeMarker("[HandPoint]",    new Color(0.2f,0.4f, 1f),  0.05f);
         _eyePointMarker   = MakeMarker("[EyePoint]",     new Color(0f,  0.9f, 0.9f),0.05f);
@@ -217,6 +228,8 @@ public class ForceTarget : MonoBehaviour
             if ( usesGrabOffset[i] && !HasHandRay) { LastHandRay = rays[i]; HasHandRay = true; }
             if (!usesGrabOffset[i] && !HasEyeRay)  { LastEyeRay  = rays[i]; HasEyeRay  = true; }
         }
+
+        if (ShowForcePoint) EnsureMarkers();
 
         if (_forcePointMarker) _forcePointMarker.SetActive(false);
         if (_handPointMarker)  _handPointMarker.SetActive(false);

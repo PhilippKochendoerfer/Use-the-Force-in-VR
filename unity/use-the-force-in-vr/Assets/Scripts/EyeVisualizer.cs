@@ -31,6 +31,8 @@ public class EyeVisualizer : MonoBehaviour
     private RaycastHit _hit;
     private GameObject _marker;
 
+    static readonly List<InputDevice> s_Reuse = new List<InputDevice>();
+
     void Start()
     {
         _marker = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -53,13 +55,12 @@ public class EyeVisualizer : MonoBehaviour
 
     void ResolveGaze()
     {
-        var cam = Camera.main;
+        var cam = CameraCache.Main;
 
-        var devices = new List<InputDevice>();
-        InputDevices.GetDevicesWithCharacteristics(InputDeviceCharacteristics.EyeTracking, devices);
-        _etCount = devices.Count;
+        InputDevices.GetDevicesWithCharacteristics(InputDeviceCharacteristics.EyeTracking, s_Reuse);
+        _etCount = s_Reuse.Count;
 
-        foreach (var d in devices)
+        foreach (var d in s_Reuse)
         {
             _etDevice = d.name;
 

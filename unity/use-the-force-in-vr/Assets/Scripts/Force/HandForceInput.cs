@@ -30,6 +30,11 @@ public class HandForceInput : MonoBehaviour, IForceInputProvider
 
     private XRHandSubsystem _subsystem;
     private Ray             _ray;
+    private float           _nextOriginRetry;
+
+    // Throttle the scene-wide XROrigin search so a missing reference costs one lookup
+    // every few seconds instead of one every frame.
+    private const float OriginRetryInterval = 2f;
 
     static readonly List<XRHandSubsystem> s_Reuse = new List<XRHandSubsystem>();
 
@@ -81,15 +86,20 @@ public class HandForceInput : MonoBehaviour, IForceInputProvider
             return;
         }
 
-        Camera cam = Camera.main;
+        Camera cam = CameraCache.Main;
         if (cam == null)
         {
             IsTracking = false;
             return;
         }
 
-        if (xrOrigin == null)
-            xrOrigin = FindObjectOfType<XROrigin>();
+        if (xrOrigin == null && Time.unscaledTime >= _nextOriginRetry)
+        {
+            // FindAnyObjectByType: ordering is irrelevant (scene has one XROrigin) and it
+            // skips the instance-ID sort that FindFirstObjectByType does.
+            xrOrigin = FindAnyObjectByType<XROrigin>();
+            _nextOriginRetry = Time.unscaledTime + OriginRetryInterval;
+        }
 
         // TryGetPose returns poses in XROrigin session space — transform to world space
         Vector3 worldPalm = xrOrigin != null

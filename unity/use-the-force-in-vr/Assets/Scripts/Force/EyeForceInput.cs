@@ -34,6 +34,12 @@ public class EyeForceInput : MonoBehaviour, IForceInputProvider
     private Vector3 _smoothedDir;
     private float _eyeClosedTime;
 
+    // Cached eye-tracking device. Refreshed via XR connect/disconnect events, so the
+    // steady state never enumerates devices per frame — GetDevicesWithCharacteristics
+    // only runs when the cache is empty/invalid (startup, hot-plug, tracking loss).
+    private InputDevice _eyeDevice;
+    private bool        _hasEyeDevice;
+
     static readonly List<InputDevice> s_Reuse = new List<InputDevice>();
 
     // ── IForceInputProvider ───────────────────────────────────────────────────
@@ -44,11 +50,43 @@ public class EyeForceInput : MonoBehaviour, IForceInputProvider
     }
 
     // ── lifecycle ─────────────────────────────────────────────────────────────
-    void OnDisable() => IsTracking = false;
+    void OnEnable()
+    {
+        InputDevices.deviceConnected    += OnDeviceConnected;
+        InputDevices.deviceDisconnected += OnDeviceDisconnected;
+        AcquireEyeDevice();
+    }
+
+    void OnDisable()
+    {
+        InputDevices.deviceConnected    -= OnDeviceConnected;
+        InputDevices.deviceDisconnected -= OnDeviceDisconnected;
+        IsTracking = false;
+    }
+
+    void OnDeviceConnected(InputDevice d)
+    {
+        if (!_hasEyeDevice && (d.characteristics & InputDeviceCharacteristics.EyeTracking) != 0)
+        {
+            _eyeDevice = d;
+            _hasEyeDevice = true;
+        }
+    }
+
+    void OnDeviceDisconnected(InputDevice d)
+    {
+        if (_hasEyeDevice && d == _eyeDevice) _hasEyeDevice = false;
+    }
+
+    void AcquireEyeDevice()
+    {
+        InputDevices.GetDevicesWithCharacteristics(InputDeviceCharacteristics.EyeTracking, s_Reuse);
+        if (s_Reuse.Count > 0) { _eyeDevice = s_Reuse[0]; _hasEyeDevice = true; }
+    }
 
     void Update()
     {
-        Camera cam = Camera.main;
+        Camera cam = CameraCache.Main;
         if (cam == null)
         {
             IsTracking = false;
@@ -61,10 +99,13 @@ public class EyeForceInput : MonoBehaviour, IForceInputProvider
     // ── private ───────────────────────────────────────────────────────────────
     bool ResolveGaze(Camera cam)
     {
-        InputDevices.GetDevicesWithCharacteristics(InputDeviceCharacteristics.EyeTracking, s_Reuse);
+        // Re-acquire lazily if the cached device went invalid without a disconnect event.
+        if (_hasEyeDevice && !_eyeDevice.isValid) _hasEyeDevice = false;
+        if (!_hasEyeDevice) AcquireEyeDevice();
 
-        foreach (var d in s_Reuse)
+        if (_hasEyeDevice)
         {
+            InputDevice d = _eyeDevice;
             bool hasEyes = d.TryGetFeatureValue(CommonUsages.eyesData, out Eyes eyes);
 
             // If openness data is available and eyes are closed, count as no signal

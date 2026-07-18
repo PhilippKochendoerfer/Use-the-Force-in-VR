@@ -7,6 +7,10 @@ using UnityEngine;
 /// <summary>
 /// Logs per-frame tracking data at ~30 Hz to a separate CSV.
 /// Call Initialize() once, then StartTrial()/StopTrial() around each real trial.
+///
+/// Research opt-out: clear <see cref="loggingEnabled"/> (Inspector or
+/// <see cref="LoggingEnabled"/>) to skip opening the file and remove all per-frame
+/// sampling overhead. Logging is ON by default so a normal study build always records.
 /// </summary>
 public class RawDataLogger : MonoBehaviour
 {
@@ -14,7 +18,20 @@ public class RawDataLogger : MonoBehaviour
 
     private const float LogInterval = 1f / 30f;
 
+    [Header("Logging")]
+    [Tooltip("Master switch for per-frame raw logging. ON by default for research. " +
+             "Turn off to skip file creation and remove all per-frame sampling cost.")]
+    [SerializeField] private bool loggingEnabled = true;
+
+    /// <summary>Runtime opt-out. Setting false after Initialize() stops sampling; the open file is flushed.</summary>
+    public bool LoggingEnabled
+    {
+        get => loggingEnabled;
+        set { loggingEnabled = value; if (!value) _writer?.Flush(); }
+    }
+
     private StreamWriter _writer;
+    private readonly StringBuilder _sb = new StringBuilder(1024);
     private string _participantId;
     private float  _accumulator;
     private bool   _isRecording;
@@ -63,13 +80,28 @@ public class RawDataLogger : MonoBehaviour
 
     void OnApplicationQuit() => _writer?.Close();
 
+    void OnDisable() => _writer?.Flush();
+
+    // On Android/Quest the OS pauses (and may later kill) the app instead of quitting,
+    // so OnApplicationQuit never fires there — flush buffered rows on every pause
+    // (headset removed, guardian break, home button) to bound possible data loss.
+    void OnApplicationPause(bool paused) { if (paused) _writer?.Flush(); }
+
     public void Initialize(string participantId, string condition)
     {
+        if (!loggingEnabled)
+        {
+            Debug.Log("RawDataLogger: logging disabled — no frames file will be written.");
+            return;
+        }
+
         _participantId = participantId;
         string timestamp = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss");
         string path = Path.Combine(Application.persistentDataPath,
                                    $"{participantId}_{condition}_{timestamp}_frames.csv");
-        _writer = new StreamWriter(path, append: false);
+        // 64 KB buffer, no auto-flush: writes batch in memory and hit disk on Flush()
+        // (StopTrial / OnDisable / quit), so sampling never blocks on synchronous I/O.
+        _writer = new StreamWriter(path, append: false, Encoding.UTF8, 1 << 16) { AutoFlush = false };
         _writer.WriteLine(string.Join(";", Columns));
         _writer.Flush();
         Debug.Log($"RawDataLogger writing to: {path}");
@@ -77,6 +109,7 @@ public class RawDataLogger : MonoBehaviour
 
     public void StartTrial(string taskName, int globalTrial, InteractionMode mode)
     {
+        if (!loggingEnabled) return;
         _currentTask        = taskName;
         _currentGlobalTrial = globalTrial;
         _currentMode        = mode;
@@ -93,20 +126,23 @@ public class RawDataLogger : MonoBehaviour
     void Update()
     {
         if (!_isRecording || _writer == null) return;
+
+        // Sample at a fixed ~30 Hz cadence, but at most once per rendered frame: the world
+        // state only changes between frames, so a catch-up loop would emit duplicate rows
+        // (identical data, identical Time.time) on any hitch. Drop whole missed intervals.
         _accumulator += Time.deltaTime;
-        while (_accumulator >= LogInterval)
-        {
-            _accumulator -= LogInterval;
-            LogFrame();
-        }
+        if (_accumulator < LogInterval) return;
+        _accumulator %= LogInterval;
+        LogFrame();
     }
 
     private void LogFrame()
     {
         var ft = GetActiveTarget();
-        Camera cam = Camera.main;
+        Camera cam = CameraCache.Main;
 
-        var sb = new StringBuilder();
+        var sb = _sb;
+        sb.Clear();
 
         // time + context
         Append(sb, Time.time.ToString("F4", CultureInfo.InvariantCulture));
